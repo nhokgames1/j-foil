@@ -85,12 +85,14 @@
                         <h5 class="modal-title text-white">Change Password for <span th:text="${user.username}"></span></h5>
                         <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                     </div>
-                    <form th:action="@{/admin/users/reset-password}" method="post">
+                    <form th:action="@{/admin/users/reset-password}" method="post" onsubmit="return validateTinfoilForm(this)">
                         <input type="hidden" name="id" th:value="${user.id}">
                         <div class="modal-body text-white">
                             <div class="mb-3">
                                 <label class="form-label">New Password</label>
-                                <input type="password" name="password" class="form-control" required style="background: rgba(255,255,255,0.05); color: white; border: none;">
+                                <input type="password" name="password" class="form-control tinfoil-safe-input" required oninput="validateTinfoilInput(this)" style="background: rgba(255,255,255,0.05); color: white; border: none;">
+                                <div class="invalid-feedback">Không được chứa khoảng trắng hoặc ký tự đặc biệt URL (<code>@ : / \ ? # &amp; %</code>).</div>
+                                <div class="form-text text-white-50">Không dùng khoảng trắng hoặc ký tự <code>@ : / \ ? # &amp; %</code> để tránh lỗi trên Tinfoil/Cyberfoil.</div>
                             </div>
                         </div>
                         <div class="modal-footer border-0">
@@ -147,15 +149,18 @@
                     <h5 class="modal-title text-white">Add New User</h5>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                 </div>
-                <form th:action="@{/admin/users/add}" method="post">
+                <form th:action="@{/admin/users/add}" method="post" onsubmit="return validateTinfoilForm(this)">
                     <div class="modal-body text-white">
                         <div class="mb-3">
                             <label class="form-label">Username</label>
-                            <input type="text" name="username" class="form-control" required style="background: rgba(255,255,255,0.05); color: white; border: none;">
+                            <input type="text" name="username" class="form-control tinfoil-safe-input" required oninput="validateTinfoilInput(this)" style="background: rgba(255,255,255,0.05); color: white; border: none;">
+                            <div class="invalid-feedback">Không được chứa khoảng trắng hoặc ký tự đặc biệt URL (<code>@ : / \ ? # &amp; %</code>).</div>
                         </div>
                         <div class="mb-3">
                             <label class="form-label">Password</label>
-                            <input type="password" name="password" class="form-control" required style="background: rgba(255,255,255,0.05); color: white; border: none;">
+                            <input type="password" name="password" class="form-control tinfoil-safe-input" required oninput="validateTinfoilInput(this)" style="background: rgba(255,255,255,0.05); color: white; border: none;">
+                            <div class="invalid-feedback">Không được chứa khoảng trắng hoặc ký tự đặc biệt URL (<code>@ : / \ ? # &amp; %</code>).</div>
+                            <div class="form-text text-white-50">Không dùng khoảng trắng hoặc ký tự <code>@ : / \ ? # &amp; %</code> để tránh lỗi trên Tinfoil/Cyberfoil.</div>
                         </div>
                         <div class="mb-3">
                             <label class="form-label">Role</label>
@@ -212,6 +217,33 @@
                 input.required = false;
                 input.value = '';
             }
+        }
+        var TINFOIL_FORBIDDEN_RE = /[\s@:/\\?#&%]/;
+        function validateTinfoilInput(input) {
+            var val = input.value || '';
+            if (TINFOIL_FORBIDDEN_RE.test(val)) {
+                var msg = 'Không được chứa khoảng trắng hoặc ký tự @ : / \\ ? # & % (gây lỗi URL Tinfoil/Cyberfoil).';
+                input.setCustomValidity(msg);
+                input.classList.add('is-invalid');
+                input.style.border = '1px solid #dc3545';
+                return false;
+            } else {
+                input.setCustomValidity('');
+                input.classList.remove('is-invalid');
+                input.style.border = 'none';
+                return true;
+            }
+        }
+        function validateTinfoilForm(form) {
+            var inputs = form.querySelectorAll('.tinfoil-safe-input');
+            var ok = true;
+            for (var i = 0; i < inputs.length; i++) {
+                if (!validateTinfoilInput(inputs[i])) {
+                    if (ok) inputs[i].reportValidity();
+                    ok = false;
+                }
+            }
+            return ok;
         }
     </script>
 </body>
