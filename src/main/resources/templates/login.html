@@ -161,7 +161,13 @@
         </div>
         
         <div th:if="${param.error}" class="alert alert-danger" role="alert">
-            <i class="fa-solid fa-circle-exclamation me-2"></i>Invalid username or password.
+            <i class="fa-solid fa-circle-exclamation me-2"></i>
+            <span th:switch="${param.error[0]}">
+                <span th:case="'locked'">IP của bạn tạm thời bị khóa 15 phút do nhập sai quá 5 lần. Vui lòng thử lại sau.</span>
+                <span th:case="'forbidden'">Tài khoản này không có quyền Admin. Vui lòng đăng nhập bằng tài khoản ADMIN.</span>
+                <span th:case="'disabled'">Tài khoản đã bị vô hiệu hóa.</span>
+                <span th:case="*">Sai tên đăng nhập hoặc mật khẩu. Vui lòng kiểm tra kỹ chữ hoa/thường và khoảng trắng.</span>
+            </span>
         </div>
         <div th:if="${param.logout}" class="alert alert-info" role="alert">
             <i class="fa-solid fa-circle-info me-2"></i>You have been logged out successfully.
