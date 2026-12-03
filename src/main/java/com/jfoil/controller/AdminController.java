@@ -6,12 +6,19 @@ import com.jfoil.repository.SubscriptionRepository;
 import com.jfoil.repository.UserRepository;
 import com.jfoil.service.FileService;
 import com.jfoil.service.StatisticsService;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.stream.Collectors;
 
 @Controller
 @RequestMapping("/admin")
@@ -91,10 +98,58 @@ public class AdminController {
     }
 
     @GetMapping("/users")
-    public String users(Model model) {
-        model.addAttribute("users", userRepository.findAll());
-        model.addAttribute("subscriptions", subscriptionRepository.findAll());
+    public String users(Model model,
+                        @RequestParam(defaultValue = "1") int page,
+                        @RequestParam(defaultValue = "20") int size,
+                        @RequestParam(required = false) String search) {
+        if (size < 1) size = 20;
+        if (size > 100) size = 100;
+        if (page < 1) page = 1;
+
+        String trimmedSearch = (search != null) ? search.trim() : "";
+        Sort sort = Sort.by(Sort.Direction.DESC, "id");
+        Pageable pageable = PageRequest.of(page - 1, size, sort);
+
+        Page<User> userPage = trimmedSearch.isEmpty()
+                ? userRepository.findAll(pageable)
+                : userRepository.findByUsernameContainingIgnoreCase(trimmedSearch, pageable);
+
+        int totalPages = Math.max(userPage.getTotalPages(), 1);
+        if (page > totalPages) {
+            page = totalPages;
+            pageable = PageRequest.of(page - 1, size, sort);
+            userPage = trimmedSearch.isEmpty()
+                    ? userRepository.findAll(pageable)
+                    : userRepository.findByUsernameContainingIgnoreCase(trimmedSearch, pageable);
+        }
+
+        List<User> pagedUsers = userPage.getContent();
+        List<Long> userIds = pagedUsers.stream().map(User::getId).collect(Collectors.toList());
+        List<Subscription> subscriptions = userIds.isEmpty()
+                ? List.of()
+                : subscriptionRepository.findAllById(userIds);
+
+        model.addAttribute("users", pagedUsers);
+        model.addAttribute("subscriptions", subscriptions);
+        model.addAttribute("currentPage", page);
+        model.addAttribute("totalPages", totalPages);
+        model.addAttribute("totalUsers", userPage.getTotalElements());
+        model.addAttribute("search", trimmedSearch);
+        model.addAttribute("size", size);
         return "admin/users";
+    }
+
+    private String redirectToUsers(String search, Integer page, Integer size, RedirectAttributes redirectAttributes) {
+        if (search != null && !search.trim().isEmpty()) {
+            redirectAttributes.addAttribute("search", search.trim());
+        }
+        if (page != null && page > 1) {
+            redirectAttributes.addAttribute("page", page);
+        }
+        if (size != null && size != 20) {
+            redirectAttributes.addAttribute("size", size);
+        }
+        return "redirect:/admin/users";
     }
 
     @PostMapping("/users/add")
@@ -136,25 +191,38 @@ public class AdminController {
     }
 
     @PostMapping("/users/reset-password")
-    public String resetPassword(@RequestParam Long id, @RequestParam String password) {
+    public String resetPassword(@RequestParam Long id,
+                                @RequestParam String password,
+                                @RequestParam(required = false) String search,
+                                @RequestParam(required = false) Integer page,
+                                @RequestParam(required = false) Integer size,
+                                RedirectAttributes redirectAttributes) {
         User user = userRepository.findById(id).orElseThrow();
         user.setPassword(passwordEncoder.encode(password));
         userRepository.save(user);
-        return "redirect:/admin/users";
+        return redirectToUsers(search, page, size, redirectAttributes);
     }
 
     @PostMapping("/users/toggle-sub")
-    public String toggleSub(@RequestParam Long id) {
+    public String toggleSub(@RequestParam Long id,
+                            @RequestParam(required = false) String search,
+                            @RequestParam(required = false) Integer page,
+                            @RequestParam(required = false) Integer size,
+                            RedirectAttributes redirectAttributes) {
         Subscription sub = subscriptionRepository.findById(id).orElseThrow();
         sub.setActive(!sub.isActive());
         subscriptionRepository.save(sub);
-        return "redirect:/admin/users";
+        return redirectToUsers(search, page, size, redirectAttributes);
     }
 
     @PostMapping("/users/extend-sub")
     public String extendSub(@RequestParam Long id,
                             @RequestParam String duration,
-                            @RequestParam(required = false) String manualExpiry) {
+                            @RequestParam(required = false) String manualExpiry,
+                            @RequestParam(required = false) String search,
+                            @RequestParam(required = false) Integer page,
+                            @RequestParam(required = false) Integer size,
+                            RedirectAttributes redirectAttributes) {
         Subscription sub = subscriptionRepository.findById(id).orElseThrow();
         
         LocalDateTime newExpiry;
@@ -178,13 +246,17 @@ public class AdminController {
         sub.setExpiryDate(newExpiry);
         sub.setActive(true);
         subscriptionRepository.save(sub);
-        return "redirect:/admin/users";
+        return redirectToUsers(search, page, size, redirectAttributes);
     }
 
     @PostMapping("/users/delete")
-    public String deleteUser(@RequestParam Long id) {
+    public String deleteUser(@RequestParam Long id,
+                             @RequestParam(required = false) String search,
+                             @RequestParam(required = false) Integer page,
+                             @RequestParam(required = false) Integer size,
+                             RedirectAttributes redirectAttributes) {
         subscriptionRepository.deleteById(id);
         userRepository.deleteById(id);
-        return "redirect:/admin/users";
+        return redirectToUsers(search, page, size, redirectAttributes);
     }
 }
